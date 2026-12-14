@@ -1,35 +1,81 @@
 import { IMAGE_SIZE, psnr, validateImage } from "./dncnn-model.js";
 
-class RestorationView {
-  #worker;
-  #pending;
-  #form = document.querySelector("#restoration-form");
-  #input = document.querySelector("#input-image");
+class ImageInput {
+  #file = document.querySelector("#input-image");
   #reference = document.querySelector("#reference-image");
-  #example = document.querySelector("#example");
-  #submit = document.querySelector("#restore");
-  #status = document.querySelector("#restoration-status");
+
+  async read() {
+    const file = this.#file.files[0];
+    const reference = this.#reference.files[0];
+    return {
+      input: await readImage(file),
+      reference: reference ? await readImage(reference) : null,
+      label: file.name,
+    };
+  }
+
+  setDisabled(disabled) {
+    this.#file.disabled = disabled;
+    this.#reference.disabled = disabled;
+  }
+}
+
+class RestorationOutput {
+  #empty = document.querySelector("#restoration-empty");
   #results = document.querySelector("#restoration-results");
   #inputCanvas = document.querySelector("#input-canvas");
   #resultCanvas = document.querySelector("#restored-canvas");
   #inputCaption = document.querySelector("#input-caption");
   #resultCaption = document.querySelector("#restored-caption");
 
+  constructor() {
+    document.querySelector("#save-result").addEventListener("click", () => this.#save());
+  }
+
+  show({ input, reference }, pixels) {
+    const restored = new ImageData(pixels, input.width, input.height);
+    this.#inputCanvas.getContext("2d").putImageData(input, 0, 0);
+    this.#resultCanvas.getContext("2d").putImageData(restored, 0, 0);
+    this.#inputCaption.textContent = reference ? `복원 전 · ${formatPSNR(psnr(reference, input))}` : "복원 전";
+    this.#resultCaption.textContent = reference ? `복원 후 · ${formatPSNR(psnr(reference, restored))}` : "복원 후";
+    this.#empty.hidden = true;
+    this.#results.hidden = false;
+  }
+
+  #save() {
+    this.#resultCanvas.toBlob(blob => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "dncnn-restored.png";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }, "image/png");
+  }
+}
+
+class RestorationController {
+  #input;
+  #output;
+  #worker;
+  #pending;
+  #form = document.querySelector("#restoration-form");
+  #example = document.querySelector("#example");
+  #submit = document.querySelector("#restore");
+  #status = document.querySelector("#restoration-status");
+
+  constructor(input, output) {
+    this.#input = input;
+    this.#output = output;
+  }
+
   mount() {
     this.#form.addEventListener("submit", event => {
       event.preventDefault();
-      this.#run(async () => {
-        const file = this.#input.files[0];
-        const reference = this.#reference.files[0];
-        return {
-          input: await readImage(file),
-          reference: reference ? await readImage(reference) : null,
-          label: file.name,
-        };
-      });
+      this.#run(() => this.#input.read());
     });
     this.#example.addEventListener("click", () => this.#run(makeExample));
-    document.querySelector("#save-result").addEventListener("click", () => this.#saveResult());
   }
 
   async #run(loadImages) {
@@ -41,7 +87,7 @@ class RestorationView {
       this.#worker ??= this.#createWorker();
       this.#worker.postMessage(this.#pending.input);
     } catch (error) {
-      this.#fail(error.message);
+      this.#finish(error.message);
     }
   }
 
@@ -51,52 +97,30 @@ class RestorationView {
       if (data.type === "progress") {
         this.#status.textContent = `DnCNN 복원 중 (${data.done}/${data.total}층)`;
       } else if (data.type === "complete") {
-        this.#display(data.pixels);
+        this.#output.show(this.#pending, data.pixels);
+        this.#finish(`${this.#pending.label} 복원 완료`);
       } else {
-        this.#fail(data.message);
+        this.#finish(data.message);
       }
     });
     worker.addEventListener("error", () => {
       worker.terminate();
       this.#worker = undefined;
-      this.#fail("복원 기능을 시작하지 못했습니다. HTTP 주소로 페이지를 열었는지 확인해 주세요.");
+      this.#finish("복원 기능을 시작하지 못했습니다. HTTP 주소로 페이지를 열었는지 확인해 주세요.");
     });
     return worker;
   }
 
-  #display(pixels) {
-    const { input, reference, label } = this.#pending;
-    const restored = new ImageData(pixels, input.width, input.height);
-    this.#inputCanvas.getContext("2d").putImageData(input, 0, 0);
-    this.#resultCanvas.getContext("2d").putImageData(restored, 0, 0);
-    this.#inputCaption.textContent = reference ? `복원 전 · ${formatPSNR(psnr(reference, input))}` : "복원 전";
-    this.#resultCaption.textContent = reference ? `복원 후 · ${formatPSNR(psnr(reference, restored))}` : "복원 후";
-    this.#results.hidden = false;
-    this.#status.textContent = `${label} 복원 완료`;
-    this.#pending = undefined;
-    this.#setBusy(false);
-  }
-
-  #fail(message) {
+  #finish(message) {
     this.#status.textContent = message;
     this.#pending = undefined;
     this.#setBusy(false);
   }
 
   #setBusy(busy) {
-    for (const control of [this.#submit, this.#example, this.#input, this.#reference]) control.disabled = busy;
-  }
-
-  #saveResult() {
-    this.#resultCanvas.toBlob(blob => {
-      if (!blob) return;
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "dncnn-restored.png";
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }, "image/png");
+    this.#input.setDisabled(busy);
+    this.#submit.disabled = busy;
+    this.#example.disabled = busy;
   }
 }
 
@@ -165,4 +189,4 @@ function makeExample() {
   return { input, reference, label: "합성 예제" };
 }
 
-new RestorationView().mount();
+new RestorationController(new ImageInput(), new RestorationOutput()).mount();

@@ -123,6 +123,36 @@ a {
   color: #45574f;
 }
 
+.restoration-form h2,
+.output-section h2,
+.artifacts-section > h2 {
+  margin: 0 0 0.65rem;
+  font-size: 1.25rem;
+}
+
+.restoration-form .file-inputs,
+#restoration-status {
+  margin-block-start: 0.75rem;
+}
+
+.output-section {
+  margin-block-start: 1.5rem;
+}
+
+.empty-result {
+  margin: 0;
+  padding: 1rem;
+  border: 1px dashed #97a99d;
+  border-radius: 0.6rem;
+  color: #45574f;
+}
+
+.artifacts-section {
+  margin-block-start: 2rem;
+  padding-block-start: 1.5rem;
+  border-top: 1px solid #c9d4c8;
+}
+
 .file-inputs,
 .image-results {
   display: grid;

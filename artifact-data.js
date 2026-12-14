@@ -1,12 +1,5 @@
 export const artifacts = [
   {
-    title: "DnCNN 복원 데모",
-    category: "실행",
-    description: "학습된 모델로 512 × 512 이미지를 복원하고, 비교용 원본이 있으면 전후 PSNR을 확인할 수 있습니다.",
-    path: "./dncnn.html",
-    action: "복원 데모 실행",
-  },
-  {
     title: "Flickr8k 복원 전후 비교",
     category: "실험 결과",
     description: "100개 이미지 세트에서 평균 PSNR이 35.07 dB에서 37.59 dB로 상승했습니다. 점 하나는 이미지 한 장에 해당합니다.",
