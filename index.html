@@ -51,7 +51,13 @@
               <figcaption id="restored-caption">복원 후</figcaption>
             </figure>
           </div>
-          <section class="entropy-panel" aria-labelledby="entropy-heading">
+          <section class="measurement-panel" aria-labelledby="mist-heading">
+            <h3 id="mist-heading">MIST 의심 점수</h3>
+            <p>측정값 <output id="mist-score">–</output></p>
+            <p id="mist-verdict" role="status"></p>
+            <p>Flickr8k에서 학습한 실험 점수입니다.</p>
+          </section>
+          <section class="measurement-panel" aria-labelledby="entropy-heading">
             <h3 id="entropy-heading">잔차 엔트로피</h3>
             <p id="entropy-help">DnCNN이 추정한 RGB 잡음의 분포를 채널별로 측정한 평균 Shannon 엔트로피입니다.</p>
             <p>측정값 <output id="entropy-value">–</output></p>

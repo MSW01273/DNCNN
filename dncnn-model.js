@@ -1,4 +1,5 @@
 import { meanChannelEntropy, RESIDUAL_BIN_COUNT, RESIDUAL_LIMIT } from "./residual-entropy.js";
+import { predictMistScore } from "./mist-detector.js";
 
 export const IMAGE_SIZE = 512;
 const WIDTH = 32;
@@ -187,7 +188,9 @@ export class DnCNN {
         restored[target + 3] = data[target + 3];
       }
     }
-    return { pixels: restored, entropyBits: meanChannelEntropy(histogram, width * width) };
+    const entropyBits = meanChannelEntropy(histogram, width * width);
+    const mistScore = predictMistScore(image, residual, entropyBits);
+    return { pixels: restored, entropyBits, mistScore };
   }
 }
 

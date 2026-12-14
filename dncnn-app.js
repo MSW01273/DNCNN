@@ -1,4 +1,5 @@
 import { IMAGE_SIZE, psnr, validateImage } from "./dncnn-model.js";
+import { MIST_SCORE_THRESHOLD } from "./mist-detector.js";
 import { EntropyCutoff } from "./residual-entropy.js";
 
 class ImageInput {
@@ -25,6 +26,8 @@ class RestorationOutput {
   #resultCanvas = document.querySelector("#restored-canvas");
   #inputCaption = document.querySelector("#input-caption");
   #resultCaption = document.querySelector("#restored-caption");
+  #mistScore = document.querySelector("#mist-score");
+  #mistVerdict = document.querySelector("#mist-verdict");
   #entropyValue = document.querySelector("#entropy-value");
   #entropyThreshold = document.querySelector("#entropy-threshold");
   #entropyComparison = document.querySelector("#entropy-comparison");
@@ -37,12 +40,15 @@ class RestorationOutput {
     this.#entropyThreshold.addEventListener("input", () => this.#updateThreshold());
   }
 
-  show({ input, reference }, { pixels, entropyBits }) {
+  show({ input, reference }, { pixels, entropyBits, mistScore }) {
     const restored = new ImageData(pixels, input.width, input.height);
     this.#inputCanvas.getContext("2d").putImageData(input, 0, 0);
     this.#resultCanvas.getContext("2d").putImageData(restored, 0, 0);
     this.#inputCaption.textContent = reference ? `복원 전 · ${formatPSNR(psnr(reference, input))}` : "복원 전";
     this.#resultCaption.textContent = reference ? `복원 후 · ${formatPSNR(psnr(reference, restored))}` : "복원 후";
+    this.#mistScore.textContent = mistScore.toFixed(4);
+    const verdict = mistScore > MIST_SCORE_THRESHOLD ? "MIST 의심 신호" : "판단 보류";
+    this.#mistVerdict.textContent = `${verdict} · 기준 ${MIST_SCORE_THRESHOLD}`;
     this.#entropyBits = entropyBits;
     this.#entropyValue.textContent = `${entropyBits.toFixed(4)} bit`;
     this.#showComparison();
