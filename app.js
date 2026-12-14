@@ -1,7 +1,7 @@
-import { paperGroups } from "./paper-data.js";
-import { Paper, PaperCatalog } from "./paper-catalog.js";
+import { Artifact, ArtifactCatalog } from "./artifact-catalog.js";
+import { artifacts } from "./artifact-data.js";
 
-class PaperCatalogView {
+class ArtifactGallery {
   #catalog;
   #filters;
   #count;
@@ -36,48 +36,39 @@ class PaperCatalogView {
   }
 
   #render() {
-    const papers = this.#catalog.visiblePapers;
+    const artifacts = this.#catalog.visibleArtifacts;
     for (const [category, button] of this.#buttons) {
       button.setAttribute("aria-pressed", String(category === this.#catalog.selectedCategory));
     }
-    this.#count.textContent = `${papers.length}편의 논문`;
+    this.#count.textContent = `산출물 ${artifacts.length}개`;
+    this.#results.replaceChildren(...artifacts.map(artifact => this.#makeCard(artifact)));
+  }
 
-    const sections = document.createDocumentFragment();
-    const lists = new Map();
-    for (const paper of papers) {
-      if (!lists.has(paper.category)) {
-        const section = document.createElement("section");
-        const heading = document.createElement("h2");
-        const list = document.createElement("ul");
-        heading.textContent = paper.category;
-        section.append(heading, list);
-        sections.append(section);
-        lists.set(paper.category, list);
-      }
-
-      const item = document.createElement("li");
-      const link = document.createElement("a");
-      link.href = paper.url;
-      link.textContent = paper.citation;
-      item.append(link);
-      lists.get(paper.category).append(item);
+  #makeCard(artifact) {
+    const card = document.createElement("article");
+    const title = document.createElement("h2");
+    const description = document.createElement("p");
+    const link = document.createElement("a");
+    title.textContent = artifact.title;
+    description.textContent = artifact.description;
+    link.href = artifact.path;
+    link.textContent = artifact.action;
+    card.append(title, description);
+    if (artifact.previewPath) {
+      const preview = document.createElement("img");
+      preview.src = artifact.previewPath;
+      preview.alt = artifact.previewAlt;
+      preview.width = 575;
+      preview.height = 462;
+      card.append(preview);
     }
-
-    if (papers.length === 0) {
-      const message = document.createElement("p");
-      message.textContent = "등록된 논문이 없습니다.";
-      sections.append(message);
-    }
-    this.#results.replaceChildren(sections);
+    card.append(link);
+    return card;
   }
 }
 
-const papers = paperGroups.flatMap(({ category, entries }) =>
-  entries.map(entry => new Paper({ ...entry, category }))
-);
-
-new PaperCatalogView(new PaperCatalog(papers), {
-  filters: document.querySelector("#paper-filters"),
-  count: document.querySelector("#result-count"),
-  results: document.querySelector("#paper-results"),
+new ArtifactGallery(new ArtifactCatalog(artifacts.map(data => new Artifact(data))), {
+  filters: document.querySelector("#artifact-filters"),
+  count: document.querySelector("#artifact-count"),
+  results: document.querySelector("#artifact-results"),
 }).mount();

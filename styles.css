@@ -72,27 +72,36 @@ h1 {
   font-weight: 600;
 }
 
-#paper-results section {
-  margin-block-end: 1rem;
-  padding: 0.85rem 1.15rem;
+.artifact-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+
+.artifact-results article {
+  padding: 1rem 1.15rem;
   border: 1px solid #dce3d9;
   border-radius: 0.6rem;
   background: #fff;
 }
 
-#paper-results h2 {
+.artifact-results h2 {
   margin: 0;
   font-size: 1.15rem;
 }
 
-#paper-results ul {
-  margin: 0.4rem 0 0;
-  padding-inline-start: 1.25rem;
+.artifact-results article p {
+  margin: 0.35rem 0 0.85rem;
+  color: #45574f;
 }
 
-#paper-results li {
-  padding-block: 0.2rem;
-  overflow-wrap: anywhere;
+.artifact-results img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-block: 0.5rem;
+  border-radius: 0.35rem;
 }
 
 a {
