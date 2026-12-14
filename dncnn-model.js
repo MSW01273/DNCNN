@@ -194,16 +194,25 @@ export class DnCNN {
   }
 }
 
-export function psnr(reference, compared) {
+export function psnr(reference, compared, area = { x: 0, y: 0, width: IMAGE_SIZE, height: IMAGE_SIZE }) {
   validateImage(reference);
   validateImage(compared);
+  const { x, y, width, height } = area;
+  if (![x, y, width, height].every(Number.isInteger) || x < 0 || y < 0 ||
+      width < 1 || height < 1 || x + width > reference.width || y + height > reference.height) {
+    throw new RangeError("PSNR 비교 영역이 이미지 범위를 벗어났습니다.");
+  }
   let squaredError = 0;
-  for (let i = 0; i < reference.data.length; i += 4) {
-    for (let channel = 0; channel < 3; channel++) {
-      const difference = reference.data[i + channel] - compared.data[i + channel];
-      squaredError += difference * difference;
+  for (let row = y; row < y + height; row++) {
+    const start = (row * reference.width + x) * 4;
+    const end = start + width * 4;
+    for (let i = start; i < end; i += 4) {
+      for (let channel = 0; channel < 3; channel++) {
+        const difference = reference.data[i + channel] - compared.data[i + channel];
+        squaredError += difference * difference;
+      }
     }
   }
-  const mse = squaredError / (reference.width * reference.height * 3);
+  const mse = squaredError / (width * height * 3);
   return mse === 0 ? Infinity : 10 * Math.log10(255 * 255 / mse);
 }

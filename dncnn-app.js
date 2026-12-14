@@ -2,6 +2,8 @@ import { IMAGE_SIZE, psnr, validateImage } from "./dncnn-model.js";
 import { MIST_SCORE_THRESHOLD } from "./mist-detector.js";
 import { EntropyCutoff } from "./residual-entropy.js";
 
+const FULL_IMAGE = { x: 0, y: 0, width: IMAGE_SIZE, height: IMAGE_SIZE };
+
 class ImageInput {
   #file = document.querySelector("#input-image");
   #reference = document.querySelector("#reference-image");
@@ -11,9 +13,17 @@ class ImageInput {
   }
 
   async read({ file, reference }) {
+    const decoded = await readImage(file);
+    const comparison = reference ? await readImage(reference) : null;
+    const compatible = comparison &&
+      decoded.area.width === comparison.area.width &&
+      decoded.area.height === comparison.area.height;
     return {
-      input: await readImage(file),
-      reference: reference ? await readImage(reference) : null,
+      input: decoded.image,
+      reference: compatible ? comparison.image : null,
+      area: decoded.area,
+      resizedFrom: decoded.resizedFrom,
+      comparisonMismatch: comparison && !compatible,
       label: file.name,
     };
   }
@@ -26,6 +36,7 @@ class RestorationOutput {
   #resultCanvas = document.querySelector("#restored-canvas");
   #inputCaption = document.querySelector("#input-caption");
   #resultCaption = document.querySelector("#restored-caption");
+  #imageInfo = document.querySelector("#image-info");
   #mistScore = document.querySelector("#mist-score");
   #mistVerdict = document.querySelector("#mist-verdict");
   #entropyValue = document.querySelector("#entropy-value");
@@ -40,15 +51,25 @@ class RestorationOutput {
     this.#entropyThreshold.addEventListener("input", () => this.#updateThreshold());
   }
 
-  show({ input, reference }, { pixels, entropyBits, mistScore }) {
+  show({ input, reference, area, resizedFrom, comparisonMismatch }, { pixels, entropyBits, mistScore }) {
     const restored = new ImageData(pixels, input.width, input.height);
-    this.#inputCanvas.getContext("2d").putImageData(input, 0, 0);
-    this.#resultCanvas.getContext("2d").putImageData(restored, 0, 0);
-    this.#inputCaption.textContent = reference ? `복원 전 · ${formatPSNR(psnr(reference, input))}` : "복원 전";
-    this.#resultCaption.textContent = reference ? `복원 후 · ${formatPSNR(psnr(reference, restored))}` : "복원 후";
-    this.#mistScore.textContent = mistScore.toFixed(4);
-    const verdict = mistScore > MIST_SCORE_THRESHOLD ? "MIST 의심 신호" : "판단 보류";
-    this.#mistVerdict.textContent = `${verdict} · 기준 ${MIST_SCORE_THRESHOLD}`;
+    showPixels(this.#inputCanvas, input, area);
+    showPixels(this.#resultCanvas, restored, area);
+    this.#inputCaption.textContent = reference ? `복원 전 · ${formatPSNR(psnr(reference, input, area))}` : "복원 전";
+    this.#resultCaption.textContent = reference ? `복원 후 · ${formatPSNR(psnr(reference, restored, area))}` : "복원 후";
+    this.#imageInfo.textContent = [
+      resizedFrom ? `${resizedFrom} → ${area.width} × ${area.height} · 원본 비율 유지` : "",
+      comparisonMismatch ? "PSNR을 비교하려면 입력과 같은 비율의 원본을 선택하세요." : "",
+    ].filter(Boolean).join(" ");
+    this.#imageInfo.hidden = !this.#imageInfo.textContent;
+    if (resizedFrom) {
+      this.#mistScore.textContent = "–";
+      this.#mistVerdict.textContent = "판단 보류 · 크기를 바꾼 입력은 MIST 점수의 검증 조건과 다릅니다.";
+    } else {
+      this.#mistScore.textContent = mistScore.toFixed(4);
+      const verdict = mistScore > MIST_SCORE_THRESHOLD ? "MIST 의심 신호" : "판단 보류";
+      this.#mistVerdict.textContent = `${verdict} · 기준 ${MIST_SCORE_THRESHOLD}`;
+    }
     this.#entropyBits = entropyBits;
     this.#entropyValue.textContent = `${entropyBits.toFixed(4)} bit`;
     this.#showComparison();
@@ -187,6 +208,12 @@ function contextForImage() {
   return canvas.getContext("2d");
 }
 
+function showPixels(canvas, image, { x, y, width, height }) {
+  canvas.width = width;
+  canvas.height = height;
+  canvas.getContext("2d").putImageData(image, -x, -y, x, y, width, height);
+}
+
 async function readImage(file) {
   if (!file) throw new Error("복원할 이미지를 선택해 주세요.");
   let bitmap;
@@ -196,16 +223,25 @@ async function readImage(file) {
     throw new Error(`이미지를 열 수 없습니다. (${file.name})`);
   }
   try {
-    if (bitmap.width !== IMAGE_SIZE || bitmap.height !== IMAGE_SIZE) {
-      throw new RangeError(`512 × 512 이미지가 필요합니다. (${file.name}, ${bitmap.width} × ${bitmap.height})`);
-    }
+    const { width, height } = bitmap;
+    const scale = IMAGE_SIZE / Math.max(width, height);
+    const fittedWidth = Math.max(1, Math.round(width * scale));
+    const fittedHeight = Math.max(1, Math.round(height * scale));
+    const area = {
+      x: Math.floor((IMAGE_SIZE - fittedWidth) / 2),
+      y: Math.floor((IMAGE_SIZE - fittedHeight) / 2),
+      width: fittedWidth,
+      height: fittedHeight,
+    };
     const context = contextForImage();
     context.fillStyle = "#fff";
     context.fillRect(0, 0, IMAGE_SIZE, IMAGE_SIZE);
-    context.drawImage(bitmap, 0, 0);
+    context.imageSmoothingQuality = "high";
+    context.drawImage(bitmap, area.x, area.y, area.width, area.height);
     const image = context.getImageData(0, 0, IMAGE_SIZE, IMAGE_SIZE);
     validateImage(image);
-    return image;
+    const resizedFrom = width === IMAGE_SIZE && height === IMAGE_SIZE ? null : `${width} × ${height}`;
+    return { image, area, resizedFrom };
   } finally {
     bitmap.close();
   }
@@ -243,7 +279,7 @@ function makeExample() {
       input.data[i + 2] += 5 * Math.sin(x * 1.17 + y * 2.19);
     }
   }
-  return { input, reference, label: "합성 예제" };
+  return { input, reference, area: FULL_IMAGE, label: "합성 예제" };
 }
 
 new RestorationController(new ImageInput(), new RestorationOutput()).mount();
