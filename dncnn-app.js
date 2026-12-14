@@ -5,19 +5,16 @@ class ImageInput {
   #file = document.querySelector("#input-image");
   #reference = document.querySelector("#reference-image");
 
-  async read() {
-    const file = this.#file.files[0];
-    const reference = this.#reference.files[0];
+  snapshot() {
+    return { file: this.#file.files[0], reference: this.#reference.files[0] };
+  }
+
+  async read({ file, reference }) {
     return {
       input: await readImage(file),
       reference: reference ? await readImage(reference) : null,
       label: file.name,
     };
-  }
-
-  setDisabled(disabled) {
-    this.#file.disabled = disabled;
-    this.#reference.disabled = disabled;
   }
 }
 
@@ -93,9 +90,11 @@ class RestorationController {
   #output;
   #worker;
   #pending;
+  #queue = [];
+  #currentStatus = "";
+  #lastResult = "";
   #form = document.querySelector("#restoration-form");
   #example = document.querySelector("#example");
-  #submit = document.querySelector("#restore");
   #status = document.querySelector("#restoration-status");
 
   constructor(input, output) {
@@ -106,17 +105,25 @@ class RestorationController {
   mount() {
     this.#form.addEventListener("submit", event => {
       event.preventDefault();
-      this.#run(() => this.#input.read());
+      const files = this.#input.snapshot();
+      this.#enqueue(() => this.#input.read(files));
     });
-    this.#example.addEventListener("click", () => this.#run(makeExample));
+    this.#example.addEventListener("click", () => this.#enqueue(makeExample));
   }
 
-  async #run(loadImages) {
-    if (this.#submit.disabled) return;
-    this.#setBusy(true);
-    this.#status.textContent = "입력 이미지와 모델을 준비하고 있습니다.";
+  #enqueue(loadImages) {
+    this.#queue.push(loadImages);
+    if (this.#queue.length === 1) {
+      this.#runNext();
+    } else {
+      this.#showStatus(this.#currentStatus);
+    }
+  }
+
+  async #runNext() {
+    this.#showStatus("입력 이미지와 모델을 준비하고 있습니다.");
     try {
-      this.#pending = await loadImages();
+      this.#pending = await this.#queue[0]();
       this.#worker ??= this.#createWorker();
       this.#worker.postMessage(this.#pending.input);
     } catch (error) {
@@ -128,9 +135,14 @@ class RestorationController {
     const worker = new Worker(new URL("./dncnn-worker.js", import.meta.url), { type: "module" });
     worker.addEventListener("message", ({ data }) => {
       if (data.type === "progress") {
-        this.#status.textContent = `DnCNN 복원 중 (${data.done}/${data.total}층)`;
+        this.#showStatus(`${this.#pending.label} DnCNN 복원 중 (${data.done}/${data.total}층)`);
       } else if (data.type === "complete") {
-        this.#output.show(this.#pending, data);
+        try {
+          this.#output.show(this.#pending, data);
+        } catch (error) {
+          this.#finish(error.message);
+          return;
+        }
         this.#finish(`${this.#pending.label} 복원 완료`);
       } else {
         this.#finish(data.message);
@@ -145,15 +157,21 @@ class RestorationController {
   }
 
   #finish(message) {
-    this.#status.textContent = message;
     this.#pending = undefined;
-    this.#setBusy(false);
+    this.#lastResult = message;
+    this.#queue.shift();
+    if (this.#queue.length > 0) {
+      this.#runNext();
+    } else {
+      this.#showStatus("");
+    }
   }
 
-  #setBusy(busy) {
-    this.#input.setDisabled(busy);
-    this.#submit.disabled = busy;
-    this.#example.disabled = busy;
+  #showStatus(message) {
+    this.#currentStatus = message;
+    const waiting = this.#queue.length - 1;
+    const queueStatus = waiting > 0 ? `대기 ${waiting}건.` : "";
+    this.#status.textContent = [message, queueStatus, this.#lastResult].filter(Boolean).join(" ");
   }
 }
 
