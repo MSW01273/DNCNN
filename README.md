@@ -20,7 +20,7 @@
 python -m http.server 8000
 ```
 
-첫 화면에서 512 × 512 이미지를 선택하고 **이미지 복원**을 누른다. 테스트 이미지가 없으면 **예제 복원**을 누른다. 비교용 원본도 함께 선택하면 복원 전후 PSNR이 표시된다. **복원 이미지 저장**을 누르면 결과를 PNG로 받을 수 있다. GitHub Pages에 올릴 때는 이 저장소의 `main` 브랜치와 `/(root)`를 게시 원본으로 선택한다. [GitHub Pages 공식 문서](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+첫 화면에서 512 × 512 이미지를 선택하고 **이미지 복원**을 누른다. 테스트 이미지가 없으면 **예제 복원**을 누른다. 비교용 원본도 함께 선택하면 복원 전후 PSNR이 표시된다. 결과의 **잔차 엔트로피**에서 기준값을 입력해 초과 여부를 확인할 수 있다. **복원 이미지 저장**을 누르면 결과를 PNG로 받을 수 있다. GitHub Pages에 올릴 때는 이 저장소의 `main` 브랜치와 `/(root)`를 게시 원본으로 선택한다. [GitHub Pages 공식 문서](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
 ## 객체의 책임과 협력
 
@@ -30,12 +30,19 @@ python -m http.server 8000
 | `DnCNN` | **처리**를 맡는다. 합성곱 층 8개를 실행하고 예측한 잡음 성분을 입력에서 빼 복원본을 만든다. |
 | `RestorationOutput` | **출력**을 맡는다. 입력과 복원본을 표시하고, 비교용 원본이 있으면 PSNR을 보여준다. 복원본을 PNG로 저장한다. |
 | `RestorationController` | 버튼 요청을 받아 입력 객체, 복원 워커, 출력 객체를 연결하고 진행률을 갱신한다. |
+| `EntropyCutoff` | 선택한 엔트로피 임계값을 보관하고 유효성 검사 후에만 갱신한다. 측정값의 임계값 초과 여부를 판단한다. |
 | `Checkpoint`, `Convolution` | 가중치 파일의 텐서 모양과 형식을 검사하고, 각 층의 커널과 편향을 보관해 한 층의 출력을 계산한다. |
 | `Artifact`, `ArtifactCatalog`, `ArtifactGallery` | 산출물 정보를 검증하고, 유형 선택 상태를 관리하며, 선택된 산출물을 화면에 표시한다. |
 
 **캡슐화와 합성.** `ArtifactCatalog`는 선택된 유형을 비공개로 관리하고, 등록된 유형과 전체 보기만 허용한다. `DnCNN`은 합성곱 층을 비공개 필드에 보관하고 각 층의 `run()`을 호출한다. 층마다 자신의 가중치와 편향을 사용하므로 모델은 실행 순서를 맡는다.
 
-**검증과 상태 유지.** **이미지 복원**을 누르면 `RestorationController`가 `ImageInput`에서 읽은 픽셀을 워커에 보낸다. 워커에서 `DnCNN.restore()`가 실행되고, 성공하면 컨트롤러가 `RestorationOutput`에 새 결과를 전달한다. 잘못된 크기의 입력은 추론 전에 거부되므로 직전 결과를 계속 볼 수 있다.
+**검증과 상태 유지.** **이미지 복원**을 누르면 `RestorationController`가 `ImageInput`에서 읽은 픽셀을 워커에 보낸다. 워커에서 `DnCNN.restoreWithMetrics()`가 실행되고, 성공하면 컨트롤러가 `RestorationOutput`에 새 결과를 전달한다. 잘못된 크기의 입력은 추론 전에 거부되므로 직전 결과를 계속 볼 수 있다.
+
+## LightShed의 엔트로피 비교를 참고한 측정
+
+LightShed 논문 §4.4는 전용 오토인코더로 추정한 섭동의 엔트로피를 계산하고, 검증 데이터의 ROC 곡선으로 정한 임계값과 비교한다. 이 페이지는 DnCNN이 픽셀에서 빼기 직전에 예측한 부호 있는 잡음 값을 정수 구간으로 나눈다. RGB 채널별 Shannon 엔트로피를 구한 뒤 평균을 bit 단위로 표시한다. [LightShed 논문 §4.4](https://www.usenix.org/system/files/usenixsecurity25-foerster.pdf#page=8)
+
+이 모델의 탐지 임계값은 별도로 보정이 필요하므로 화면에서는 임계값을 직접 지정한다. `EntropyCutoff`는 0~9 bit만 허용하고, 측정값이 임계값보다 엄격하게 클 때 초과로 표시한다. 기준값을 바꾸면 마지막 측정값을 다시 비교한다. 복원 버튼을 누르면 입력에 대한 복원과 엔트로피 측정을 함께 수행한다.
 
 ## 확인 사례
 
@@ -45,6 +52,7 @@ python -m http.server 8000
 | 등록되지 않은 산출물 유형 선택 요청 | 요청을 거부하고 기존 선택을 보존한다. | 목록 객체에 직접 호출해 `RangeError`와 기존 선택 유지를 확인했다. |
 | 실제 MIST 처리 이미지 복원 | 가중치로 새 이미지를 계산하고, 원본 기준 PSNR이 높아진다. | Node.js에서 가중치로 추론해 일러스트의 PSNR **35.70 → 41.57 dB**를 확인했다. |
 | 성공한 뒤 511 × 512 이미지 선택 | 오류가 뜨고 직전 복원 결과가 남는다. | Node.js 화면 모의 환경에서 오류 표시와 이전 캔버스 유지를 확인했다. |
+| 일러스트 복원 후 임계값을 0, 9, 10 bit로 순서대로 입력 | 마지막 측정값으로 초과·이하를 표시하고, 범위를 벗어나면 기존의 유효한 값을 유지한다. | 실제 DnCNN 잔차에서 **3.7445 bit**를 측정했다. Node.js 화면 모의 환경에서 0은 초과, 9는 이하, 10은 오류였으며 복원은 다시 실행되지 않았다. |
 
 ## 이점과 한계
 

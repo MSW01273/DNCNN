@@ -14,10 +14,10 @@ self.addEventListener("message", async ({ data }) => {
   try {
     modelPromise ??= loadModel();
     const model = await modelPromise;
-    const restored = model.restore(data, (done, total) => {
+    const result = model.restoreWithMetrics(data, (done, total) => {
       self.postMessage({ type: "progress", done, total });
     });
-    self.postMessage({ type: "complete", pixels: restored }, [restored.buffer]);
+    self.postMessage({ type: "complete", ...result }, [result.pixels.buffer]);
   } catch (error) {
     modelPromise = undefined;
     self.postMessage({ type: "error", message: error.message });

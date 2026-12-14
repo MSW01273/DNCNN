@@ -1,3 +1,5 @@
+import { meanChannelEntropy, RESIDUAL_BIN_COUNT, RESIDUAL_LIMIT } from "./residual-entropy.js";
+
 export const IMAGE_SIZE = 512;
 const WIDTH = 32;
 const CONVOLUTIONS = [0, 2, 5, 8, 11, 14, 17, 20];
@@ -138,6 +140,10 @@ export class DnCNN {
   }
 
   restore(image, onProgress = () => {}) {
+    return this.restoreWithMetrics(image, onProgress).pixels;
+  }
+
+  restoreWithMetrics(image, onProgress = () => {}) {
     validateImage(image);
     const { width, data } = image;
     const padded = width + 2;
@@ -167,17 +173,21 @@ export class DnCNN {
     }
 
     const restored = new Uint8ClampedArray(data.length);
+    const histogram = new Uint32Array(3 * RESIDUAL_BIN_COUNT);
     for (let y = 0; y < width; y++) {
       for (let x = 0; x < width; x++) {
         const target = (y * width + x) * 4;
         const source = (y + 1) * rgbStride + (x + 1) * 3;
         for (let channel = 0; channel < 3; channel++) {
-          restored[target + channel] = data[target + channel] - residual[source + channel];
+          const noise = residual[source + channel];
+          restored[target + channel] = data[target + channel] - noise;
+          const bin = Math.max(-RESIDUAL_LIMIT, Math.min(RESIDUAL_LIMIT, Math.round(noise))) + RESIDUAL_LIMIT;
+          histogram[channel * RESIDUAL_BIN_COUNT + bin]++;
         }
         restored[target + 3] = data[target + 3];
       }
     }
-    return restored;
+    return { pixels: restored, entropyBits: meanChannelEntropy(histogram, width * width) };
   }
 }
 

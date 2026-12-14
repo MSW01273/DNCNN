@@ -1,4 +1,5 @@
 import { IMAGE_SIZE, psnr, validateImage } from "./dncnn-model.js";
+import { EntropyCutoff } from "./residual-entropy.js";
 
 class ImageInput {
   #file = document.querySelector("#input-image");
@@ -27,19 +28,51 @@ class RestorationOutput {
   #resultCanvas = document.querySelector("#restored-canvas");
   #inputCaption = document.querySelector("#input-caption");
   #resultCaption = document.querySelector("#restored-caption");
+  #entropyValue = document.querySelector("#entropy-value");
+  #entropyThreshold = document.querySelector("#entropy-threshold");
+  #entropyComparison = document.querySelector("#entropy-comparison");
+  #entropyError = document.querySelector("#entropy-error");
+  #entropyBits;
+  #cutoff = new EntropyCutoff();
 
   constructor() {
     document.querySelector("#save-result").addEventListener("click", () => this.#save());
+    this.#entropyThreshold.addEventListener("input", () => this.#updateThreshold());
   }
 
-  show({ input, reference }, pixels) {
+  show({ input, reference }, { pixels, entropyBits }) {
     const restored = new ImageData(pixels, input.width, input.height);
     this.#inputCanvas.getContext("2d").putImageData(input, 0, 0);
     this.#resultCanvas.getContext("2d").putImageData(restored, 0, 0);
     this.#inputCaption.textContent = reference ? `복원 전 · ${formatPSNR(psnr(reference, input))}` : "복원 전";
     this.#resultCaption.textContent = reference ? `복원 후 · ${formatPSNR(psnr(reference, restored))}` : "복원 후";
+    this.#entropyBits = entropyBits;
+    this.#entropyValue.textContent = `${entropyBits.toFixed(4)} bit`;
+    this.#showComparison();
     this.#empty.hidden = true;
     this.#results.hidden = false;
+  }
+
+  #updateThreshold() {
+    try {
+      const field = this.#entropyThreshold;
+      if (field.validity.badInput) throw new RangeError("임계값을 숫자로 입력하세요.");
+      this.#cutoff.setThreshold(field.value === "" ? null : field.valueAsNumber);
+      field.removeAttribute("aria-invalid");
+      this.#entropyError.textContent = "";
+      this.#showComparison();
+    } catch (error) {
+      this.#entropyThreshold.setAttribute("aria-invalid", "true");
+      this.#entropyError.textContent = error.message;
+    }
+  }
+
+  #showComparison() {
+    if (this.#entropyBits === undefined) return;
+    const exceeds = this.#cutoff.exceeds(this.#entropyBits);
+    this.#entropyComparison.textContent = exceeds === null
+      ? "임계값을 입력하면 초과 여부를 표시합니다."
+      : `임계값 ${this.#cutoff.threshold} bit ${exceeds ? "초과" : "이하"}`;
   }
 
   #save() {
@@ -97,7 +130,7 @@ class RestorationController {
       if (data.type === "progress") {
         this.#status.textContent = `DnCNN 복원 중 (${data.done}/${data.total}층)`;
       } else if (data.type === "complete") {
-        this.#output.show(this.#pending, data.pixels);
+        this.#output.show(this.#pending, data);
         this.#finish(`${this.#pending.label} 복원 완료`);
       } else {
         this.#finish(data.message);

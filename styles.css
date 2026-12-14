@@ -208,3 +208,35 @@ a {
   padding: 0.5rem 0.75rem;
   font-weight: 600;
 }
+
+.entropy-panel {
+  margin-block-end: 1rem;
+  padding: 1rem;
+  border: 1px solid #dce3d9;
+  border-radius: 0.6rem;
+  background: #fff;
+}
+
+.entropy-panel h3,
+.entropy-panel p {
+  margin: 0 0 0.5rem;
+}
+
+.entropy-panel p:empty {
+  margin: 0;
+}
+
+.entropy-panel input {
+  max-width: 9rem;
+  margin: 0 0.5rem 0.5rem;
+  padding: 0.25rem 0.45rem;
+  font: inherit;
+}
+
+#entropy-value {
+  font-weight: 650;
+}
+
+#entropy-error {
+  color: #8b341e;
+}
