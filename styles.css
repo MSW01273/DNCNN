@@ -1,0 +1,171 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  line-height: 1.6;
+  color: #18231e;
+  background: #f5f6f0;
+}
+
+body {
+  margin: 0;
+}
+
+.page {
+  max-width: 55rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 4vw, 2.5rem);
+}
+
+.site-header {
+  margin-block-end: 1.5rem;
+  padding-block: 1rem 1.5rem;
+  border-bottom: 1px solid #c9d4c8;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(1.85rem, 5vw, 3rem);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+
+.site-header p {
+  margin: 0.75rem 0 0;
+  color: #45574f;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.filters button {
+  min-block-size: 2.75rem;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid #97a99d;
+  border-radius: 0.45rem;
+  background: #fff;
+  color: #203e32;
+  cursor: pointer;
+  font: inherit;
+}
+
+.filters button:hover {
+  border-color: #276047;
+}
+
+.filters button[aria-pressed="true"] {
+  border-color: #254d3c;
+  background: #254d3c;
+  color: #fff;
+}
+
+:focus-visible {
+  outline: 3px solid #256649;
+  outline-offset: 3px;
+}
+
+.result-count {
+  margin-block: 1.5rem 0.75rem;
+  color: #45574f;
+  font-weight: 600;
+}
+
+#paper-results section {
+  margin-block-end: 1rem;
+  padding: 0.85rem 1.15rem;
+  border: 1px solid #dce3d9;
+  border-radius: 0.6rem;
+  background: #fff;
+}
+
+#paper-results h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+#paper-results ul {
+  margin: 0.4rem 0 0;
+  padding-inline-start: 1.25rem;
+}
+
+#paper-results li {
+  padding-block: 0.2rem;
+  overflow-wrap: anywhere;
+}
+
+a {
+  color: #20583e;
+  text-underline-offset: 0.16em;
+}
+
+.restoration-form {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid #dce3d9;
+  border-radius: 0.6rem;
+  background: #fff;
+}
+
+.restoration-form p {
+  margin: 0;
+  color: #45574f;
+}
+
+.file-inputs,
+.image-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  gap: 1rem;
+}
+
+.file-inputs label {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.file-inputs input {
+  max-width: 100%;
+  font: inherit;
+  font-weight: 400;
+}
+
+#restore {
+  border-color: #254d3c;
+  background: #254d3c;
+  color: #fff;
+}
+
+#restore:disabled,
+#example:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.image-results {
+  margin-block-end: 1rem;
+}
+
+.image-results figure {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid #dce3d9;
+  border-radius: 0.6rem;
+  background: #fff;
+}
+
+.image-results canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.image-results figcaption {
+  padding: 0.5rem 0.75rem;
+  font-weight: 600;
+}

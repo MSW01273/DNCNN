@@ -1,0 +1,37 @@
+{
+  "model": "DnCNN-style, RGB, depth 8, width 32",
+  "reference": "https://arxiv.org/abs/1608.03981",
+  "seed": 421,
+  "data_signature": "03131c4444b1c732c3f421a3fa122db3c0f8cef8a74508c5e9d53be37d7cfeec",
+  "patch_size": 96,
+  "batch_size": 16,
+  "patches_per_image_per_epoch": 8,
+  "selection": "highest validation mean PSNR",
+  "epochs": 24,
+  "best_epoch": 24,
+  "train_pairs": 200,
+  "precision": "BF16 forward, FP32 residual loss, 8-bit rounded output",
+  "ssim": "RGB channel mean, 11x11 Gaussian window, sigma 1.5, valid region",
+  "validation": {
+    "input_psnr": 35.16357345581055,
+    "restored_psnr": 37.766640243530276,
+    "input_ssim": 0.918118929862976,
+    "restored_ssim": 0.9642277705669403,
+    "input_mse_8bit": 19.896893768310548,
+    "restored_mse_8bit": 11.52065528869629,
+    "images": 50,
+    "psnr_gain_db": 2.603066787719726,
+    "images_improved": 50
+  },
+  "test": {
+    "input_psnr": 35.086878814697265,
+    "restored_psnr": 37.51988204956055,
+    "input_ssim": 0.9249834382534027,
+    "restored_ssim": 0.9641434192657471,
+    "input_mse_8bit": 20.24631736755371,
+    "restored_mse_8bit": 12.110929746627807,
+    "images": 50,
+    "psnr_gain_db": 2.4330032348632855,
+    "images_improved": 50
+  }
+}
